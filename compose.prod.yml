@@ -1,0 +1,70 @@
+# Production override (single Lightsail host). Images are BUILT ON THE HOST from this checkout, tagged with RELEASE_TAG
+# (a git short SHA by default, see infra/deploy.sh). No source mounts. DB and Redis publish no ports.
+# To use a registry instead, push the three images and replace `build:` with `pull_policy: always`.
+x-hardened: &hardened
+  restart: unless-stopped
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+x-app-image: &app-image
+  image: samaya-api:${RELEASE_TAG:?set RELEASE_TAG}
+  pull_policy: never
+services:
+  db:
+    <<: *hardened
+    cap_drop: !reset []                 # postgres needs its default capabilities to chown/setuid on first start
+    deploy: {resources: {limits: {memory: 1g}}}
+  redis:
+    <<: *hardened
+    image: redis:7.4-alpine
+    command: ['redis-server', '--save', '', '--appendonly', 'no', '--maxmemory', '128mb', '--maxmemory-policy', 'allkeys-lru']
+    read_only: true
+  api:
+    <<: [*hardened, *app-image]
+    build: ./backend
+    read_only: true
+    tmpfs: [/tmp]
+    deploy: {resources: {limits: {memory: 768m, cpus: '1.5'}}}
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_started}
+  worker:
+    <<: [*hardened, *app-image]
+    env_file: .env
+    command: celery -A config worker -Q default,notifications -c 2 --loglevel=INFO
+    read_only: true
+    tmpfs: [/tmp]
+    deploy: {resources: {limits: {memory: 512m}}}
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_started}
+    healthcheck:
+      test: [CMD-SHELL, 'celery -A config inspect ping -d celery@$$HOSTNAME --timeout 5 | grep -q pong']
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+  beat:   # exactly ONE instance; periodic tasks additionally take a Postgres advisory lock
+    <<: [*hardened, *app-image]
+    env_file: .env
+    command: celery -A config beat --loglevel=INFO --schedule /beat/schedule
+    volumes: [beatdata:/beat]
+    deploy: {resources: {limits: {memory: 256m}}}
+    depends_on: [redis]
+  proxy:
+    <<: *hardened
+    image: samaya-proxy:${RELEASE_TAG:?set RELEASE_TAG}
+    pull_policy: never
+    build: {context: ., dockerfile: infra/Dockerfile.proxy}
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?set APP_DOMAIN in .env}
+      ADMIN_ALLOW_CIDR: ${ADMIN_ALLOW_CIDR:-127.0.0.1/32}
+    # If an existing reverse proxy owns 80/443 on the Lightsail host, replace the ports below with '127.0.0.1:8080:80'
+    # and route the subdomain to it (see docs/DEPLOY_LIGHTSAIL.md). Do NOT stop unrelated services.
+    ports: ['80:80', '443:443', '443:443/udp']
+    volumes: ['caddy_data:/data', 'caddy_config:/config']
+    cap_add: [NET_BIND_SERVICE]
+    depends_on: [api]
+volumes:
+  beatdata:
+  caddy_data:
+  caddy_config:

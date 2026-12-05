@@ -1,0 +1,23 @@
+# Base services shared by local and production. Use with compose.local.yml or compose.prod.yml.
+name: samaya
+services:
+  db:
+    image: postgres:17
+    # Only the DB variables go into this container (not the Django secret key).
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-samaya}
+      POSTGRES_USER: ${POSTGRES_USER:-samaya}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+  api:
+    build: ./backend
+    env_file: .env
+    depends_on:
+      db: {condition: service_healthy}
+volumes:
+  pgdata:

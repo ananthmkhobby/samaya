@@ -1,0 +1,46 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env: {POSTGRES_PASSWORD: x, POSTGRES_USER: samaya, POSTGRES_DB: samaya}
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env:
+      DJANGO_SECRET_KEY: ci-secret-key-0123456789abcdef0123456789abcdef0123456789
+      POSTGRES_DB: samaya
+      POSTGRES_USER: samaya
+      POSTGRES_PASSWORD: x
+      DB_HOST: 127.0.0.1
+      DJANGO_SETTINGS_MODULE: config.settings.test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.13'}
+      - run: pip install -r backend/requirements-dev.txt
+      - run: cd backend && ruff check . && python manage.py makemigrations --check --dry-run && python -m pytest -q
+      - run: cd backend && pip-audit -r requirements.txt && bandit -q -r apps config -x tests -ll
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '24'}
+      - run: cd frontend && npm ci && npm run build && npm audit --omit=dev --audit-level=high
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: compose files are valid
+        run: |
+          cp .env.example .env
+          docker compose -f compose.yml -f compose.local.yml config -q
+          RELEASE_TAG=ci APP_DOMAIN=ci.test docker compose -p samaya -f compose.yml -f compose.prod.yml config -q
+      - name: images build
+        run: |
+          RELEASE_TAG=ci APP_DOMAIN=ci.test docker compose -p samaya -f compose.yml -f compose.prod.yml build
+      - name: shell scripts parse
+        run: for f in infra/*.sh; do bash -n "$f"; done

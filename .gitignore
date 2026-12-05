@@ -1,0 +1,14 @@
+.env
+*.pyc
+__pycache__/
+node_modules/
+.DS_Store
+backend/static/
+.venv/
+
+dist/
+*.log
+.release_tag
+.ruff_cache/
+.pytest_cache/
+*.dump.age

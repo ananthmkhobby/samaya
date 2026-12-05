@@ -1,0 +1,38 @@
+{$APP_DOMAIN} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		X-Frame-Options DENY
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+		-Server
+	}
+	request_body {
+		max_size 10MB
+	}
+
+	# Django admin: restrict to trusted IPs (set ADMIN_ALLOW_CIDR), never public.
+	@admin path /admin/*
+	handle @admin {
+		@denied not remote_ip {$ADMIN_ALLOW_CIDR:127.0.0.1/32}
+		respond @denied 403
+		reverse_proxy api:8000
+	}
+
+	@api path /api/* /health/* /static/*
+	handle @api {
+		reverse_proxy api:8000 {
+			header_up X-Forwarded-Proto https
+			header_up -X-Forwarded-For
+			header_up X-Forwarded-For {remote_host}
+			flush_interval -1
+		}
+	}
+
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}

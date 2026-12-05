@@ -1,0 +1,11 @@
+# Multi-stage: build the SPA, ship it inside the Caddy image (no source, no node in the final image).
+FROM node:24-bookworm-slim AS spa
+WORKDIR /app
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY frontend/ ./
+RUN npm run build
+
+FROM caddy:2
+COPY --from=spa /app/dist /srv
+COPY infra/Caddyfile /etc/caddy/Caddyfile
