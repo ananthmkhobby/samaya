@@ -8,7 +8,9 @@ set -euo pipefail
 [[ $EUID -eq 0 ]] || { echo "run with sudo"; exit 1; }
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -y
-apt-get install -y ca-certificates curl gnupg ufw git unattended-upgrades fail2ban age awscli
+apt-get install -y ca-certificates curl gnupg ufw git unattended-upgrades fail2ban age
+# awscli is not an apt package on Ubuntu 24.04; install the official build via snap (used only for S3 backups)
+command -v aws >/dev/null || snap install aws-cli --classic || echo "WARN: aws-cli not installed; install it before enabling S3 backups"
 
 if ! command -v docker >/dev/null; then
   install -m 0755 -d /etc/apt/keyrings
