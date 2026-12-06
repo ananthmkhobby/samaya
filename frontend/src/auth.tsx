@@ -16,7 +16,11 @@ export function AuthProvider({children}: {children: ReactNode}) {
   const value: Auth = {
     me, loading: q.isLoading,
     login: async (email, password) => { await post('/auth/login/', {email, password}); await qc.invalidateQueries({queryKey: ['me']}); },
-    logout: async () => { await post('/auth/logout/'); qc.clear(); qc.setQueryData(['me'], null); },
+    logout: async () => {
+      try { await post('/auth/logout/'); } catch { /* session may already be gone; still leave */ }
+      qc.clear();
+      window.location.replace('/login');   // full reload: drops every in-memory cache and any stale shell state
+    },
     has: (r) => !!me?.roles.includes(r),
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
