@@ -5,7 +5,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt && useradd --system --create-home --uid 10001 app
 COPY --chown=app:app . .
 # Collect admin static files at build time (read-only root filesystem at run time). Dummy values are for the build step only.
-RUN DJANGO_SETTINGS_MODULE=config.settings.base DJANGO_SECRET_KEY=build-only-not-a-secret python manage.py collectstatic --noinput \
+RUN DJANGO_SETTINGS_MODULE=config.settings.base DJANGO_SECRET_KEY=build-only-not-a-secret POSTGRES_DB=build POSTGRES_USER=build POSTGRES_PASSWORD=build python manage.py collectstatic --noinput \
     && chown -R app:app /app/static
 USER app
 EXPOSE 8000
