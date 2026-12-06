@@ -47,8 +47,9 @@ services:
   beat:   # exactly ONE instance; periodic tasks additionally take a Postgres advisory lock
     <<: [*hardened, *app-image]
     env_file: .env
-    command: celery -A config beat --loglevel=INFO --schedule /beat/schedule
-    volumes: [beatdata:/beat]
+    command: celery -A config beat --loglevel=INFO --schedule /tmp/celerybeat-schedule   # last-run times only; tasks are idempotent and also take a Postgres advisory lock
+    read_only: true
+    tmpfs: [/tmp]
     deploy: {resources: {limits: {memory: 256m}}}
     depends_on: [redis]
   proxy:
@@ -67,6 +68,5 @@ services:
     cap_add: [NET_BIND_SERVICE]
     depends_on: [api]
 volumes:
-  beatdata:
   caddy_data:
   caddy_config:
