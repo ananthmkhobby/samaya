@@ -25,7 +25,9 @@ echo "waiting for database health..."; for i in $(seq 1 40); do "${DC[@]}" ps db
 "${DC[@]}" ps db | grep -q healthy || { echo "db not healthy"; exit 1; }
 
 HAS_DATA="$("${DC[@]}" exec -T db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "select to_regclass('public.organisation_organisation') is not null")"
-if [[ "$HAS_DATA" == "t" ]]; then
+if [[ "$HAS_DATA" == "t" && "${SKIP_PREMIGRATION_BACKUP:-}" == "I_HAVE_NO_DATA_YET" ]]; then
+  echo "WARNING: pre-migration backup SKIPPED by SKIP_PREMIGRATION_BACKUP. Only acceptable while the database holds no real data."
+elif [[ "$HAS_DATA" == "t" ]]; then
   echo "existing database found: pre-migration backup (must succeed)"
   ./infra/backup_in_compose.sh
 else
