@@ -98,3 +98,23 @@ def test_team_member_standard_features(world):
     assert e.post("/api/v1/projects/", {"code": "ZZ", "name": "z"}, format="json", **H()).status_code == 403
     assert e.post("/api/v1/auth/change-password/", {"current": "correct-horse-battery-1", "password": "Another-Long-Passphrase-77"},
                   format="json").status_code in (200, 204)
+
+
+def test_manager_add_employee_gives_clear_field_errors(world):
+    m = login_as(world["mgr_a"])
+    ok = {"number": "E90", "email": "new90@x.com", "name": "New Person", "joining_date": str(MON), "employment_type": "full_time", "designation": "Engineer"}
+    # every required field, when missing, is named in field_errors
+    for field in ("number", "email", "name", "designation", "joining_date"):
+        body = {k: v for k, v in ok.items() if k != field}
+        r = m.post("/api/v1/employees/", body, format="json", **H())
+        assert r.status_code == 400, (field, r.content)
+        assert field in r.json()["field_errors"], (field, r.json())
+    # malformed email
+    r = m.post("/api/v1/employees/", {**ok, "email": "not-an-email"}, format="json", **H())
+    assert r.status_code == 400 and "email" in r.json()["field_errors"]
+    # duplicates name the field
+    assert m.post("/api/v1/employees/", ok, format="json", **H()).status_code == 201
+    dup_no = m.post("/api/v1/employees/", {**ok, "email": "other90@x.com"}, format="json", **H())
+    assert dup_no.status_code == 400 and "number" in dup_no.json()["field_errors"]
+    dup_mail = m.post("/api/v1/employees/", {**ok, "number": "E91"}, format="json", **H())
+    assert dup_mail.status_code == 400 and "email" in dup_mail.json()["field_errors"]

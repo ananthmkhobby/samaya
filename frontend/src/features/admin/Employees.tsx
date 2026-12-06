@@ -1,9 +1,9 @@
-import {useMemo, useState} from 'react';
+import {useMemo, useRef, useState} from 'react';
 import {get, ApiError, post, api} from '../../api/client';
 import {useEmployees, useOrgUnits} from '../../api/hooks';
 import type {Employee} from '../../api/types';
 import {useAuth} from '../../auth';
-import {Avatar, Banner, Btn, Card, Confirm, Drawer, Empty, Field, Icon, PageHeader, Skeleton, Tone, useAction, useToast} from '../../components/kit';
+import {Avatar, Banner, Btn, Card, Confirm, Drawer, Empty, Field, Icon, PageHeader, Skeleton, Tone, fieldMessages, useAction, useToast} from '../../components/kit';
 import {fmtDate, iso} from '../../util';
 
 const TYPES = ['full_time', 'part_time', 'contractor', 'intern'];
@@ -23,10 +23,30 @@ export function EmployeesPage() {
     `${e.name} ${e.number} ${e.email}`.toLowerCase().includes(search.toLowerCase())), [q.data, search, status]);
   const byId = useMemo(() => new Map((q.data ?? []).map((e) => [e.id, e])), [q.data]);
 
+  const [errs, setErrs] = useState<Record<string, string>>({}); const [formErr, setFormErr] = useState('');
+  const top = useRef<HTMLDivElement>(null);
+  const showErrors = (e: Record<string, string>, general = '') => {
+    setErrs(e); const n = Object.keys(e).length;
+    setFormErr(general || (n ? `Please fix ${n === 1 ? 'this' : 'these ' + n} before saving: ${Object.values(e).join(' ')}` : ''));
+    requestAnimationFrame(() => { top.current?.scrollIntoView({block: 'start', behavior: 'smooth'}); (document.querySelector('dialog[open] .has-error input, dialog[open] .has-error select') as HTMLElement | null)?.focus({preventScroll: true}); });
+  };
+  const validate = () => {
+    const e: Record<string, string> = {}; const hrs = parseFloat(f.weekly_hours);
+    if (!f.number.trim()) e.number = 'Employee number is required.';
+    if (!f.name.trim()) e.name = 'Full name is required.';
+    if (!f.email.trim()) e.email = 'Work email is required.'; else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) e.email = 'Work email must look like name@company.com.';
+    if (!f.designation.trim()) e.designation = 'Designation is required.';
+    if (!f.joining_date) e.joining_date = 'Joining date is required.';
+    if (!Number.isFinite(hrs) || hrs < 0 || hrs > 168) e.weekly_minutes = 'Weekly hours must be a number from 0 to 168.';
+    if (admin && !f.org_unit_id) e.org_unit_id = 'Please choose a department.';
+    return e;
+  };
+  const submit = () => { const e = validate(); if (Object.keys(e).length) return showErrors(e); showErrors({}); create.mutate(); };
   const create = useAction(() => post<Employee>('/employees/', {number: f.number, email: f.email, name: f.name, joining_date: f.joining_date,
     employment_type: f.employment_type, designation: f.designation, weekly_minutes: Math.round(parseFloat(f.weekly_hours) * 60),
     ...(f.org_unit_id ? {org_unit_id: f.org_unit_id} : {}), ...(admin && f.manager_id ? {manager_id: f.manager_id} : {})}),
-    {ok: 'Employee created. Send an invite so they can set a password.', invalidate: [['employees']], onDone: () => { setAdd(false); setF(blank); }});
+    {ok: 'Employee created. Send an invite so they can set a password.', invalidate: [['employees']], onDone: () => { setAdd(false); setF(blank); setErrs({}); setFormErr(''); },
+     onError: (e) => { const m = fieldMessages(e); showErrors(m, Object.keys(m).length ? '' : (e as Error).message || 'Could not create the employee. Please try again.'); }});
   const invite = useAction(async (e: Employee) => ({e, r: await post<{sent: boolean; email: string; link?: string}>(`/employees/${e.id}/invite/`)}),
     {ok: ({r}) => r.sent ? `Password link emailed to ${r.email}.` : 'Email could not be sent; copy the link to share it securely.',
      onDone: (x) => { if (x && !x.r.sent && x.r.link) setLinkFor({name: x.e.name, email: x.r.email, link: x.r.link}); }});
@@ -60,19 +80,22 @@ export function EmployeesPage() {
                   {admin && <Btn className="sm ghost" aria-label={`Change manager of ${e.name}`} onClick={() => { setMgrId(e.manager_id ?? ''); setXfer(e); }}><Icon name="swap" size={15} /></Btn>}
                   <Btn className="sm ghost" aria-label={`Deactivate ${e.name}`} onClick={() => setOff(e)}><Icon name="ban" size={15} /></Btn></>}</span></td></tr>))}</tbody></table></div>}</Card>
 
-      <Drawer open={add} onClose={() => setAdd(false)} title="Add employee" footer={<><Btn onClick={() => setAdd(false)}>Cancel</Btn>
-        <Btn variant="primary" disabled={create.isPending || !f.number || !f.email || !f.name || !f.designation} onClick={() => create.mutate()}>Create employee</Btn></>}>
-        {!admin && <Banner kind="info">New people are added as your direct reports.</Banner>}
-        <div className="row"><Field label="Employee number"><input value={f.number} onChange={(e) => setF({...f, number: e.target.value})} /></Field>
-          <Field label="Joining date"><input type="date" value={f.joining_date} onChange={(e) => setF({...f, joining_date: e.target.value})} /></Field></div>
-        <Field label="Full name"><input value={f.name} onChange={(e) => setF({...f, name: e.target.value})} /></Field>
-        <Field label="Work email"><input type="email" value={f.email} onChange={(e) => setF({...f, email: e.target.value})} /></Field>
-        <div className="row"><Field label="Designation"><input value={f.designation} onChange={(e) => setF({...f, designation: e.target.value})} /></Field>
-          <Field label="Employment type"><select value={f.employment_type} onChange={(e) => setF({...f, employment_type: e.target.value})}>{TYPES.map((t) => <option key={t} value={t}>{t.replace('_', ' ')}</option>)}</select></Field></div>
-        <div className="row"><Field label="Weekly hours"><input type="number" min={0} max={168} step="0.5" value={f.weekly_hours} onChange={(e) => setF({...f, weekly_hours: e.target.value})} /></Field>
-          <Field label="Department" hint={admin ? undefined : 'Defaults to your own department.'}><select value={f.org_unit_id} onChange={(e) => setF({...f, org_unit_id: e.target.value})}>
+      <Drawer open={add} onClose={() => { setAdd(false); setErrs({}); setFormErr(''); }} title="Add employee" footer={<><Btn onClick={() => { setAdd(false); setErrs({}); setFormErr(''); }}>Cancel</Btn>
+        <Btn variant="primary" disabled={create.isPending} onClick={submit}>{create.isPending ? 'Creating…' : 'Create employee'}</Btn></>}>
+        <div ref={top} />
+        {formErr && <Banner kind="error">{formErr}</Banner>}
+        {!admin && <Banner kind="info">New people are added as your direct reports. Fields marked * are required.</Banner>}
+        {admin && <p className="muted" style={{margin: '0 0 8px'}}>Fields marked * are required.</p>}
+        <div className="row"><Field label="Employee number" required error={errs.number}><input value={f.number} onChange={(e) => { setF({...f, number: e.target.value}); setErrs({...errs, number: ''}); }} /></Field>
+          <Field label="Joining date" required error={errs.joining_date}><input type="date" value={f.joining_date} onChange={(e) => setF({...f, joining_date: e.target.value})} /></Field></div>
+        <Field label="Full name" required error={errs.name}><input autoComplete="off" value={f.name} onChange={(e) => { setF({...f, name: e.target.value}); setErrs({...errs, name: ''}); }} /></Field>
+        <Field label="Work email" required error={errs.email}><input type="email" inputMode="email" autoCapitalize="off" autoComplete="off" value={f.email} onChange={(e) => { setF({...f, email: e.target.value}); setErrs({...errs, email: ''}); }} /></Field>
+        <div className="row"><Field label="Designation" required error={errs.designation}><input value={f.designation} onChange={(e) => { setF({...f, designation: e.target.value}); setErrs({...errs, designation: ''}); }} /></Field>
+          <Field label="Employment type" error={errs.employment_type}><select value={f.employment_type} onChange={(e) => setF({...f, employment_type: e.target.value})}>{TYPES.map((t) => <option key={t} value={t}>{t.replace('_', ' ')}</option>)}</select></Field></div>
+        <div className="row"><Field label="Weekly hours" required error={errs.weekly_minutes}><input type="number" inputMode="decimal" min={0} max={168} step="0.5" value={f.weekly_hours} onChange={(e) => { setF({...f, weekly_hours: e.target.value}); setErrs({...errs, weekly_minutes: ''}); }} /></Field>
+          <Field label="Department" required={admin} error={errs.org_unit_id} hint={admin ? undefined : 'Defaults to your own department.'}><select value={f.org_unit_id} onChange={(e) => { setF({...f, org_unit_id: e.target.value}); setErrs({...errs, org_unit_id: ''}); }}>
             <option value="">{admin ? 'Select…' : 'My department'}</option>{units.data?.filter((u) => !u.archived).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select></Field></div>
-        {admin && <Field label="Reporting manager"><select value={f.manager_id} onChange={(e) => setF({...f, manager_id: e.target.value})}><option value="">Me</option>
+        {admin && <Field label="Reporting manager" error={errs.manager_id}><select value={f.manager_id} onChange={(e) => setF({...f, manager_id: e.target.value})}><option value="">Me</option>
           {managers.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></Field>}
       </Drawer>
 

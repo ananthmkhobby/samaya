@@ -59,7 +59,7 @@ def create_employee(scope: Scope, data: dict) -> Employee:
             raise NotFound("Org unit not found.")
         # a non-admin manager may only place reports in their own unit subtree
         if not scope.is_admin and not (mgr_unit and _is_descendant_or_same(unit, mgr_unit.pk)):
-            raise Forbidden("Org unit is outside your scope.")
+            raise Forbidden("You can only add people to your own department (or one under it). Choose 'My department'.")
     else:
         unit = mgr_unit
     if unit is None:

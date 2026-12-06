@@ -128,3 +128,11 @@ html{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}body{
 @media(pointer:coarse){.btn{min-height:44px}.btn.sm{min-height:40px}.btn.menu-btn,.topbar a[href="/notifications"],.btn.icon-only{min-width:44px;min-height:44px}
  input,select,textarea{min-height:44px}input[type=checkbox]{min-height:0;width:20px;height:20px}.mobile-days button{min-height:44px}.grid td input{min-height:40px}}
 @media(display-mode:standalone){.topbar{position:sticky;top:0}}
+/* form validation */
+.field.has-error input,.field.has-error select{border-color:var(--bad,#d92d4a);box-shadow:0 0 0 3px color-mix(in srgb,var(--bad,#d92d4a) 18%,transparent)}
+.field-error{display:flex;gap:5px;align-items:flex-start;color:var(--bad,#d92d4a);font-weight:600}
+.req{color:var(--bad,#d92d4a)}
+.toasts:popover-open{inset:auto 18px 18px auto;margin:0;border:0;padding:0;background:transparent;overflow:visible}
+@media (max-width:640px){.toasts:popover-open{inset:auto 12px calc(12px + env(safe-area-inset-bottom)) 12px}}
+.show-sm{display:none}.late-sm{color:var(--warn,#b26a00);font-weight:600}
+@media (max-width:640px){.hide-sm{display:none}.show-sm{display:block}}

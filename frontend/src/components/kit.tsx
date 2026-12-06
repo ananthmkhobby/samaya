@@ -49,31 +49,50 @@ const ToastCtx = createContext<(kind: Toast['kind'], text: string) => void>(() =
 export const useToast = () => useContext(ToastCtx);
 export function ToastProvider({children}: {children: ReactNode}) {
   const [list, setList] = useState<Toast[]>([]);
+  const box = useRef<HTMLDivElement>(null);
+  // A modal <dialog> (drawer) lives in the browser's top layer and would hide toasts; promoting the toast box to the top layer keeps messages visible.
+  useEffect(() => { const b = box.current as (HTMLDivElement & {showPopover?: () => void; hidePopover?: () => void}) | null;
+    if (!b?.showPopover) return; try { if (list.length) { b.hidePopover?.(); b.showPopover(); } else b.hidePopover?.(); } catch { /* unsupported: fall back to normal stacking */ } }, [list]);
   const push = useCallback((kind: Toast['kind'], text: string) => {
     const id = Date.now() + Math.random();
     setList((l) => [...l, {id, kind, text}]);
     setTimeout(() => setList((l) => l.filter((t) => t.id !== id)), kind === 'error' ? 7000 : 4000);
   }, []);
   return (<ToastCtx.Provider value={push}>{children}
-    <div className="toasts" role="region" aria-label="Notifications" aria-live="polite">
+    <div ref={box} {...{popover: 'manual'}} className="toasts" role="region" aria-label="Notifications" aria-live="polite">
       {list.map((t) => <div key={t.id} className={`toast toast-${t.kind}`}><Icon name={t.kind === 'ok' ? 'check' : t.kind === 'error' ? 'alert' : 'info'} />{t.text}</div>)}
     </div></ToastCtx.Provider>);
 }
 
 /** mutation + toast + cache invalidation in one place */
-export function useAction<V = void, R = unknown>(fn: (v: V) => Promise<R>, o: {ok?: string | ((r: R) => string); invalidate?: QueryKey[]; onDone?: (r: R) => void} = {}) {
+export function useAction<V = void, R = unknown>(fn: (v: V) => Promise<R>, o: {ok?: string | ((r: R) => string); invalidate?: QueryKey[]; onDone?: (r: R) => void; onError?: (e: unknown) => void} = {}) {
   const qc = useQueryClient();
   const toast = useToast();
   return useMutation({
     mutationFn: fn,
     onSuccess: (r) => { if (o.ok) toast('ok', typeof o.ok === 'function' ? o.ok(r) : o.ok); o.invalidate?.forEach((k) => qc.invalidateQueries({queryKey: k})); o.onDone?.(r); },
-    onError: (e) => toast('error', errText(e)),
+    onError: (e) => { toast('error', errText(e)); o.onError?.(e); },
   });
+}
+const FIELD_LABEL: Record<string, string> = {number: 'Employee number', email: 'Work email', name: 'Full name', joining_date: 'Joining date', employment_type: 'Employment type',
+  designation: 'Designation', weekly_minutes: 'Weekly hours', org_unit_id: 'Department', manager_id: 'Reporting manager'};
+const CODE_TEXT: Record<string, string> = {required: 'is required', duplicate: 'is already used by someone else', blank: 'cannot be empty', invalid: 'is not valid'};
+/** Server field errors -> {field: sentence}, e.g. {email: 'Work email is already used by someone else.'} */
+export function fieldMessages(e: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!(e instanceof ApiError)) return out;
+  for (const [k, v] of Object.entries(e.fieldErrors ?? {})) {
+    const raw = (Array.isArray(v) ? v : [v]).map(String)[0] ?? 'is not valid';
+    const label = FIELD_LABEL[k] ?? k.replaceAll('_', ' ');
+    const t = CODE_TEXT[raw];
+    out[k] = t ? `${label} ${t}.` : raw.toLowerCase().startsWith(label.toLowerCase()) ? raw : `${label}: ${raw}`;
+  }
+  return out;
 }
 export function errText(e: unknown): string {
   if (e instanceof ApiError) {
-    const fe = Object.entries(e.fieldErrors ?? {}).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(', ') : String(v)}`).join('; ');
-    return fe ? `${e.message} (${fe})` : e.message;
+    const fe = Object.values(fieldMessages(e)).join(' ');
+    return fe || e.message;
   }
   return 'Something went wrong. Please try again.';
 }
@@ -99,8 +118,9 @@ export function Tone({kind, children}: {kind: 'ok' | 'warn' | 'bad' | 'info' | '
 export const Banner = ({kind = 'info', children}: {kind?: 'error' | 'warn' | 'ok' | 'info'; children: ReactNode}) => (
   <div className={`banner banner-${kind}`} role={kind === 'error' ? 'alert' : 'status'}><Icon name={kind === 'ok' ? 'check' : kind === 'info' ? 'info' : 'alert'} /><div>{children}</div></div>);
 
-export function Field({label, hint, children}: {label: string; hint?: string; children: ReactNode}) {
-  return <label className="field"><span>{label}</span>{children}{hint && <small>{hint}</small>}</label>;
+export function Field({label, hint, error, required, children}: {label: string; hint?: string; error?: string; required?: boolean; children: ReactNode}) {
+  return <label className={`field${error ? ' has-error' : ''}`}><span>{label}{required && <b className="req" aria-hidden="true"> *</b>}</span>{children}
+    {error ? <small className="field-error" role="alert"><Icon name="alert" size={14} /> {error}</small> : hint && <small>{hint}</small>}</label>;
 }
 
 export function Avatar({name, size = 32}: {name: string; size?: number}) {
