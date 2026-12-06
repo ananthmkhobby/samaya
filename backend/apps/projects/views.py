@@ -27,7 +27,7 @@ class ProjectIn(serializers.Serializer):
     code = serializers.CharField(max_length=40)
     name = serializers.CharField(max_length=200)
     client = serializers.CharField(max_length=200, required=False, allow_blank=True)
-    owner_id = serializers.UUIDField()
+    owner_id = serializers.UUIDField(required=False)   # administrators only; others own what they create
     start_date = serializers.DateField(required=False, allow_null=True)
     end_date = serializers.DateField(required=False, allow_null=True)
     billable = serializers.BooleanField(required=False)

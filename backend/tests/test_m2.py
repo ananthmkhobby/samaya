@@ -213,8 +213,10 @@ def test_T13_midweek_allocation_change(world, work):
 
 
 def test_project_visibility_and_creation_rights(world, work):
-    assert login_as(world["mgr_a"]).post("/api/v1/projects/", {"code": "N", "name": "n", "owner_id": str(world["admin"].id)},
-                                         format="json", **H()).status_code == 403
+    assert login_as(world["a1"]).post("/api/v1/projects/", {"code": "N", "name": "n"}, format="json", **H()).status_code == 403
+    r = login_as(world["mgr_a"]).post("/api/v1/projects/", {"code": "MP", "name": "n", "owner_id": str(world["admin"].id)},
+                                      format="json", **H())
+    assert r.status_code == 201 and r.json()["owner_id"] == str(world["mgr_a"].id)     # managers own what they create
     r = login_as(world["admin"]).post("/api/v1/projects/", {"code": "n2", "name": "n", "owner_id": str(world["admin"].id)},
                                       format="json", **H())
     assert r.status_code == 201

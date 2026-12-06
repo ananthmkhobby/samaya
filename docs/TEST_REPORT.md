@@ -5,7 +5,7 @@ Run 5 Dec 2026 on a developer laptop (macOS, Python 3.13, PostgreSQL 16, Node, V
 ## 1. Automated
 | Check | Command | Result |
 |---|---|---|
-| Backend tests | `make test` (pytest, real PostgreSQL) | **158 passed** (9 s; includes project-effort scope tests and review-account command tests) |
+| Backend tests | `make test` (pytest, real PostgreSQL) | **161 passed** (10 s; includes project-effort scope tests, review-account command tests and per-role end-to-end flows in `tests/test_role_flows.py`) |
 | RBAC matrix | `tests/test_rbac_matrix.py` — every endpoint × every role, in-scope vs out-of-scope (404) | pass |
 | Admin API | `tests/test_admin.py` — employees, invites, projects, allocations, holidays/leave, org policy, roles, audit | pass |
 | Auth | login/lockout, uniform forgot response, invite/reset single-use + weak-password rejection, change password | pass |

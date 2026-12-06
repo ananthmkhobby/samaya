@@ -42,6 +42,14 @@ Authorisation is a server-built Scope; out-of-scope IDs return 404 (no existence
 | Backups, restore drill, runbook | ✅ | Drilled locally only |
 | Deployment (compose, Caddy, scripts, CI) | 🟡 | Config validated; images never built here |
 
+## 2b. Role flow checklist (verified by tests/test_role_flows.py and in the browser)
+| Flow | Status |
+|---|---|
+| Admin: add people, grant/revoke roles, create projects/tasks/allocations, send password setup or reset link (link shown to the admin only when email fails, audited), deactivate and reactivate, change reporting line | ✅ |
+| Manager: create projects (becomes owner), add tasks, allocate team members, add team members in own department, deactivate own reports, book own timesheet, approve/return team sheets, dashboard with team status and hours | ✅ |
+| Team member: fill/submit/recall timesheet, copy last week, history, notifications, profile and change password, Ask Samaya, forgot password | ✅ |
+| Gaps: managers cannot reset a password link into their own hands by design; self-service profile edits are limited to password (name, joining date and reporting line are managed by a manager/admin) | by design |
+
 ## 3. Screens
 Employee: Dashboard, My timesheet, History, Ask Samaya, Notifications, Profile. Manager: Approvals, Team compliance, Delegations.
 Insight: Reports & exports, Project effort (project owners, finance, admin). Administration (admin): People, Projects & tasks, Allocations, Holidays & leave, Organisation & policy,

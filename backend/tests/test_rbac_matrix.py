@@ -40,7 +40,7 @@ CASES = [
     ("GET", "/api/v1/audit/", None, [200, 403, 403, 403, 403]),
     ("GET", "/api/v1/audit/verify/", None, [200, 403, 403, 403, 403]),
     ("POST", "/api/v1/holidays/", lambda: {"date": "2027-01-26", "name": "Republic Day " + uuid.uuid4().hex[:4]}, [201, 403, 403, 403, 403]),
-    ("POST", "/api/v1/projects/", lambda: {"code": "N" + uuid.uuid4().hex[:6], "name": "New", "owner_id": str(OWNER[0])}, [201, 403, 403, 403, 403]),
+    ("POST", "/api/v1/projects/", lambda: {"code": "N" + uuid.uuid4().hex[:6], "name": "New", "owner_id": str(OWNER[0])}, [201, 201, 201, 403, 403]),
     ("POST", f"/api/v1/periods/{WEEK}/lock/", {"reason": "t"}, [200, 403, 403, 403, 403]),
     ("GET", "/api/v1/leave-records/", None, [200, 200, 403, 403, 403]),
     ("GET", f"/api/v1/reports/compliance/?week_start={WEEK}", None, [200, 200, 403, 403, 403]),

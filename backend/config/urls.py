@@ -69,6 +69,7 @@ api = [
     path("employees/", orgv.EmployeeList.as_view()),
     path("employees/<str:pk>/", orgv.EmployeeDetail.as_view()),
     path("employees/<str:pk>/deactivate/", orgv.EmployeeDeactivate.as_view()),
+    path("employees/<str:pk>/reactivate/", orgv.EmployeeReactivate.as_view()),
     path("employees/<str:pk>/transfer/", orgv.EmployeeTransfer.as_view()),
     path("projects/", pjv.ProjectList.as_view()),
     path("projects/<str:pk>/tasks/", pjv.ProjectTasks.as_view()),

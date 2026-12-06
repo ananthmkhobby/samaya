@@ -11,7 +11,7 @@ const blank = {code: '', name: '', client: '', owner_id: '', start_date: '', end
 
 export function ProjectsPage() {
   const {has, me} = useAuth();
-  const admin = has('admin');
+  const admin = has('admin'); const creator = admin || has('manager') || has('project_manager');
   const q = useProjects(); const emps = useEmployees();
   const [show, setShow] = useState('active');
   const [create, setCreate] = useState(false); const [f, setF] = useState(blank);
@@ -21,14 +21,14 @@ export function ProjectsPage() {
   const owner = (id: string) => emps.data?.find((e) => e.id === id)?.name ?? '—';
   const body = (x: typeof blank) => ({name: x.name, client: x.client, start_date: x.start_date || null, end_date: x.end_date || null, billable: x.billable,
     budget_minutes: x.budget_hours ? Math.round(parseFloat(x.budget_hours) * 60) : null});
-  const add = useAction(() => post('/projects/', {code: f.code, owner_id: f.owner_id, ...body(f)}), {ok: 'Project created.', invalidate: [['projects-full'], ['projects']], onDone: () => { setCreate(false); setF(blank); }});
+  const add = useAction(() => post('/projects/', {code: f.code, ...(admin ? {owner_id: f.owner_id} : {}), ...body(f)}), {ok: 'Project created.', invalidate: [['projects-full'], ['projects']], onDone: () => { setCreate(false); setF(blank); }});
   const save = useAction(() => api('PATCH', `/projects/${edit!.id}/`, {...body(ef), ...(admin && ef.owner_id ? {owner_id: ef.owner_id} : {})}), {ok: 'Project updated.', invalidate: [['projects-full'], ['projects']], onDone: () => setEdit(null)});
   const archive = useAction((p: ProjectFull) => api('PATCH', `/projects/${p.id}/`, {status: p.status === 'active' ? 'archived' : 'active'}), {ok: 'Project status updated.', invalidate: [['projects-full'], ['projects']]});
   const canEdit = (p: ProjectFull) => admin || p.owner_id === me?.employee_id;
 
   return (
     <><PageHeader title="Projects & tasks" subtitle="Archive finished projects; historical time is never deleted."
-      actions={admin && <Btn variant="primary" icon="plus" onClick={() => setCreate(true)}>New project</Btn>} />
+      actions={creator && <Btn variant="primary" icon="plus" onClick={() => setCreate(true)}>New project</Btn>} />
       <div className="toolbar"><select aria-label="Show" style={{width: 170}} value={show} onChange={(e) => setShow(e.target.value)}><option value="active">Active</option><option value="archived">Archived</option><option value="all">All</option></select></div>
       <Card pad={false}>{q.isLoading ? <Skeleton /> : rows.length === 0 ? <Empty icon="folder" title="No projects" /> :
         <div className="tablewrap"><table><thead><tr><th scope="col">Project</th><th scope="col">Owner</th><th scope="col">Billing</th><th scope="col">Budget</th><th scope="col">Status</th><th scope="col"><span className="sr">Actions</span></th></tr></thead>
@@ -40,8 +40,8 @@ export function ProjectsPage() {
               {canEdit(p) && <><Btn className="sm ghost" aria-label={`Edit ${p.name}`} onClick={() => { setEf({code: p.code, name: p.name, client: p.client, owner_id: p.owner_id, start_date: p.start_date ?? '', end_date: p.end_date ?? '', billable: p.billable, budget_hours: p.budget_minutes ? String(p.budget_minutes / 60) : ''}); setEdit(p); }}><Icon name="pencil" size={15} /></Btn>
                 <Btn className="sm ghost" onClick={() => archive.mutate(p)}>{p.status === 'active' ? 'Archive' : 'Restore'}</Btn></>}</span></td></tr>)}</tbody></table></div>}</Card>
 
-      <Drawer open={create} onClose={() => setCreate(false)} title="New project" footer={<><Btn onClick={() => setCreate(false)}>Cancel</Btn><Btn variant="primary" disabled={add.isPending || !f.code || !f.name || !f.owner_id} onClick={() => add.mutate()}>Create</Btn></>}>
-        <Form f={f} setF={setF} emps={emps.data ?? []} codeEditable admin /></Drawer>
+      <Drawer open={create} onClose={() => setCreate(false)} title="New project" footer={<><Btn onClick={() => setCreate(false)}>Cancel</Btn><Btn variant="primary" disabled={add.isPending || !f.code || !f.name || (admin && !f.owner_id)} onClick={() => add.mutate()}>Create</Btn></>}>
+        <Form f={f} setF={setF} emps={emps.data ?? []} codeEditable admin={admin} /></Drawer>
       <Drawer open={!!edit} onClose={() => setEdit(null)} title={`Edit ${edit?.code ?? ''}`} footer={<><Btn onClick={() => setEdit(null)}>Cancel</Btn><Btn variant="primary" disabled={save.isPending || !ef.name} onClick={() => save.mutate()}>Save</Btn></>}>
         <Form f={ef} setF={setEf} emps={emps.data ?? []} codeEditable={false} admin={admin} /></Drawer>
       {tasksFor && <Tasks project={tasksFor} canAdd={canEdit(tasksFor)} onClose={() => setTasksFor(null)} />}</>);

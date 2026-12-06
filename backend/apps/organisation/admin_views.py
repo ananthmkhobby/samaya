@@ -12,7 +12,7 @@ from apps.audit import services as audit
 from apps.common.errors import Conflict, DomainError, Forbidden, NotFound
 from apps.common.permissions import HasEmployeeScope
 from apps.common.scope import scope_for
-from apps.identity.accounts import send_invite
+from apps.identity.accounts import send_invite_result
 from apps.identity.models import RoleGrant
 from apps.organisation import selectors
 from apps.organisation.models import Employee, Organisation, OrgUnit
@@ -201,8 +201,12 @@ class Invite(APIView):
             raise Forbidden("You cannot invite this employee.")
         if emp.status != Employee.ACTIVE or emp.user is None:
             raise DomainError("Employee has no active account.")
-        link = send_invite(emp.user, emp.name, scope.user_id)
-        return Response({"sent": True, "email": emp.email, **({"dev_link": link} if settings.DEBUG else {})})
+        link, emailed = send_invite_result(emp.user, emp.name, scope.user_id)
+        out = {"sent": emailed, "email": emp.email}
+        if scope.is_admin and (settings.DEBUG or not emailed):
+            out["link"] = link       # administrators only, and only when the email could not be delivered; the call is audited
+            audit.record(scope.user_id, "auth.invite_link_shown", "User", emp.user_id, None, {"email": emp.email})
+        return Response(out)
 
 
 # ---------------- project edit, activities ----------------

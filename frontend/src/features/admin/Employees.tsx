@@ -18,7 +18,7 @@ export function EmployeesPage() {
   const [search, setSearch] = useState(''); const [status, setStatus] = useState('active');
   const [add, setAdd] = useState(false); const [edit, setEdit] = useState<Employee | null>(null);
   const [xfer, setXfer] = useState<Employee | null>(null); const [off, setOff] = useState<Employee | null>(null);
-  const [f, setF] = useState(blank);
+  const [f, setF] = useState(blank); const [linkFor, setLinkFor] = useState<{name: string; email: string; link: string} | null>(null);
   const rows = useMemo(() => (q.data ?? []).filter((e) => (status === 'all' || e.status === status) &&
     `${e.name} ${e.number} ${e.email}`.toLowerCase().includes(search.toLowerCase())), [q.data, search, status]);
   const byId = useMemo(() => new Map((q.data ?? []).map((e) => [e.id, e])), [q.data]);
@@ -27,7 +27,10 @@ export function EmployeesPage() {
     employment_type: f.employment_type, designation: f.designation, weekly_minutes: Math.round(parseFloat(f.weekly_hours) * 60),
     ...(f.org_unit_id ? {org_unit_id: f.org_unit_id} : {}), ...(admin && f.manager_id ? {manager_id: f.manager_id} : {})}),
     {ok: 'Employee created. Send an invite so they can set a password.', invalidate: [['employees']], onDone: () => { setAdd(false); setF(blank); }});
-  const invite = useAction((e: Employee) => post<{sent: boolean; dev_link?: string}>(`/employees/${e.id}/invite/`), {ok: (r) => r.dev_link ? `Invite sent (dev link: ${r.dev_link})` : 'Invitation email sent.'});
+  const invite = useAction(async (e: Employee) => ({e, r: await post<{sent: boolean; email: string; link?: string}>(`/employees/${e.id}/invite/`)}),
+    {ok: ({r}) => r.sent ? `Password link emailed to ${r.email}.` : 'Email could not be sent; copy the link to share it securely.',
+     onDone: (x) => { if (x && !x.r.sent && x.r.link) setLinkFor({name: x.e.name, email: x.r.email, link: x.r.link}); }});
+  const reactivate = useAction((e: Employee) => post(`/employees/${e.id}/reactivate/`), {ok: 'Employee reactivated. Send a password link so they can sign in.', invalidate: [['employees']]});
   const deactivate = useAction((e: Employee) => post(`/employees/${e.id}/deactivate/`), {ok: 'Employee deactivated.', invalidate: [['employees']], onDone: () => setOff(null)});
   const [eform, setE] = useState({name: '', weekly_hours: '', contract_end_date: ''});
   const save = useAction(() => api('PATCH', `/employees/${edit!.id}/`, {name: eform.name, weekly_minutes: Math.round(parseFloat(eform.weekly_hours) * 60),
@@ -50,9 +53,10 @@ export function EmployeesPage() {
               <td>{e.employment_type.replace('_', ' ')}</td><td>{e.weekly_minutes / 60}h</td>
               <td><Tone kind={e.status === 'active' ? 'ok' : 'mute'}>{e.status}</Tone>{e.contract_end_date && <small className="muted" style={{display: 'block'}}>ends {fmtDate(e.contract_end_date)}</small>}</td>
               <td className="num"><span className="head-actions" style={{justifyContent: 'flex-end', flexWrap: 'nowrap'}}>
+                {admin && e.status === 'inactive' && <Btn className="sm" onClick={() => reactivate.mutate(e)}>Reactivate</Btn>}
                 {mgr && e.status === 'active' && e.id !== me?.employee_id && <>
                   <Btn className="sm ghost" aria-label={`Edit ${e.name}`} onClick={() => { setE({name: e.name, weekly_hours: String(e.weekly_minutes / 60), contract_end_date: e.contract_end_date ?? ''}); setEdit(e); }}><Icon name="pencil" size={15} /></Btn>
-                  <Btn className="sm ghost" aria-label={`Send invite to ${e.name}`} onClick={() => invite.mutate(e)}><Icon name="mail" size={15} /></Btn>
+                  <Btn className="sm ghost" aria-label={`Send password setup or reset link to ${e.name}`} title="Send password setup / reset link" onClick={() => invite.mutate(e)}><Icon name="mail" size={15} /></Btn>
                   {admin && <Btn className="sm ghost" aria-label={`Change manager of ${e.name}`} onClick={() => { setMgrId(e.manager_id ?? ''); setXfer(e); }}><Icon name="swap" size={15} /></Btn>}
                   <Btn className="sm ghost" aria-label={`Deactivate ${e.name}`} onClick={() => setOff(e)}><Icon name="ban" size={15} /></Btn></>}</span></td></tr>))}</tbody></table></div>}</Card>
 
@@ -84,6 +88,10 @@ export function EmployeesPage() {
         <Field label="Effective from"><input type="date" value={eff} onChange={(e) => setEff(e.target.value)} /></Field>
       </Drawer>
 
+      <Drawer open={!!linkFor} onClose={() => setLinkFor(null)} title="Share this password link" footer={<Btn onClick={() => setLinkFor(null)}>Done</Btn>}>
+        <p>Email is not configured, so <strong>{linkFor?.name}</strong> ({linkFor?.email}) has not been emailed. Send them this single-use link (valid 3 days) through a secure channel. Anyone who opens it can set that person's password.</p>
+        <Field label="Link"><input readOnly value={linkFor?.link ?? ''} onFocus={(e) => e.currentTarget.select()} /></Field>
+        <Btn onClick={() => { navigator.clipboard?.writeText(linkFor?.link ?? ''); toast('ok', 'Link copied.'); }}>Copy link</Btn></Drawer>
       <Confirm open={!!off} danger title="Deactivate employee?" confirmLabel="Deactivate" busy={deactivate.isPending} onClose={() => setOff(null)} onConfirm={() => deactivate.mutate(off!)}>
         <p><strong>{off?.name}</strong> will lose access. Their history and approved timesheets are kept — nothing is deleted.</p></Confirm></>);
 }

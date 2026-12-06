@@ -51,6 +51,15 @@ class EmployeeDeactivate(APIView):
         return Response(EmployeeOut(selectors.get_employee(scope, pk)).data)
 
 
+class EmployeeReactivate(APIView):
+    permission_classes = [HasEmployeeScope]
+
+    def post(self, request, pk):
+        scope = scope_for(request)
+        services.reactivate_employee(scope, selectors.get_employee(scope, pk))
+        return Response(EmployeeOut(selectors.get_employee(scope, pk)).data)
+
+
 class EmployeeTransfer(APIView):
     permission_classes = [HasEmployeeScope]
 

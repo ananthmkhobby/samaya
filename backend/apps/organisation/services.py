@@ -136,6 +136,23 @@ def deactivate_employee(scope: Scope, employee: Employee) -> Employee:
 
 
 @transaction.atomic
+def reactivate_employee(scope: Scope, employee: Employee) -> Employee:
+    """Administrator-only undo of a deactivation. The person must be sent a new password link afterwards."""
+    if not scope.is_admin:
+        raise Forbidden("Only administrators can reactivate employees.")
+    employee = Employee.objects.select_for_update().get(pk=employee.pk)
+    if employee.status == Employee.ACTIVE:
+        raise DomainError("Employee is already active.")
+    before = _snapshot(employee)
+    employee.status = Employee.ACTIVE
+    employee.save(update_fields=["status"])
+    if employee.user_id:
+        User.objects.filter(pk=employee.user_id).update(is_active=True)
+    audit.record(scope.user_id, "employee.reactivate", "Employee", employee.id, before, _snapshot(employee))
+    return employee
+
+
+@transaction.atomic
 def transfer_manager(scope: Scope, employee: Employee, new_manager_id, effective: datetime.date) -> ReportingAssignment:
     """Admin-only handoff. Closes the current line at `effective`, opens a new one; history is preserved."""
     if not scope.is_admin:

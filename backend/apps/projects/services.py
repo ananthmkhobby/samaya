@@ -13,9 +13,11 @@ from .models import Project, Task
 
 @transaction.atomic
 def create_project(scope, data) -> Project:
-    if not scope.is_admin:
-        raise Forbidden("Only administrators can create projects.")  # project creation rights are an open decision (§22)
-    owner = Employee.objects.filter(pk=data["owner_id"], organisation_id=scope.organisation_id, status=Employee.ACTIVE).first()
+    if not (scope.is_admin or scope.is_manager or scope.has_role("project_manager")):
+        raise Forbidden("Only administrators, managers and project managers can create projects.")
+    # administrators may name any owner; everyone else becomes the owner of the project they create
+    owner_id = data.get("owner_id") if scope.is_admin and data.get("owner_id") else scope.employee_id
+    owner = Employee.objects.filter(pk=owner_id, organisation_id=scope.organisation_id, status=Employee.ACTIVE).first()
     if owner is None:
         raise DomainError("Owner not found.", {"owner_id": ["invalid"]})
     try:
