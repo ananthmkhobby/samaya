@@ -1,18 +1,50 @@
-# Samaya — M1 foundation
-Read docs/REQUIREMENTS.md and docs/DESIGN.md. This is an untested scaffold, not a completed application.
+# Samaya — timesheet platform
+Django 5.2 + DRF backend, PostgreSQL, Celery/Redis, React 19 + TypeScript + Vite frontend, Caddy proxy. Requirements: `docs/REQUIREMENTS.md`, design: `docs/DESIGN.md`. See "Current status" at the bottom and `docs/COVERAGE.md`.
 
-## Local setup
-Install Docker Engine/Desktop with Compose v2 on your machine. Copy `.env.example` to `.env` and replace both placeholder secrets with independently generated random values (e.g. `openssl rand -hex 32`). From this directory:
+## Run locally (the path that has been tested)
+Prerequisites: Python 3.13, Node 20+ (24 used), PostgreSQL 16+ (real Postgres is required: exclusion constraints and audit triggers). Redis is **not** needed for local use.
 
+**1. Database**
 ```sh
-docker compose build
-docker compose up -d db
-docker compose run --rm api python manage.py makemigrations core
-docker compose run --rm api python manage.py migrate
-docker compose run --rm api python manage.py createsuperuser
-docker compose up -d
+createdb samaya_dev          # or: psql -c "create database samaya_dev"; use any role you own
 ```
-Open http://localhost:5173 and follow administrator sign-in. Commit generated migrations after review. Check `docker compose logs` if startup fails. Local Vite proxy is for development only. Stop with `docker compose down` (do not add `-v` unless deliberately deleting data).
+
+**2. Backend** (terminal 1)
+```sh
+cd backend
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt
+export DJANGO_SETTINGS_MODULE=config.settings.local DJANGO_DEBUG=1
+export DJANGO_SECRET_KEY=local-dev-secret-key-change-me-0123456789abcdef0123456789
+export POSTGRES_DB=samaya_dev POSTGRES_USER=$USER POSTGRES_PASSWORD= DB_HOST=127.0.0.1 DB_PORT=5432
+export CSRF_TRUSTED_ORIGINS=http://localhost:5173
+python manage.py migrate
+python manage.py seed_demo            # demo data + role logins (empty DB only; refuses in production)
+python manage.py runserver 127.0.0.1:8000
+```
+Adjust the `POSTGRES_*`/`DB_*` values to your Postgres (set `POSTGRES_PASSWORD` if your role needs one).
+
+**3. Frontend** (terminal 2)
+```sh
+cd frontend
+npm ci
+VITE_API_TARGET=http://127.0.0.1:8000 npm run dev
+```
+Open http://localhost:5173 and sign in with a demo account, e.g. `admin@samaya.demo` / `Samaya-Demo-2026!`. All role logins are in [docs/TEST_LOGINS.md](docs/TEST_LOGINS.md).
+
+Notes: with no SMTP configured, invitation and reset emails are printed in the backend terminal (console email backend). Ask Samaya uses the built-in mock provider unless `AI_PROVIDER=anthropic` and `AI_API_KEY` are set.
+
+**Tests and checks**
+```sh
+cd backend && DJANGO_SETTINGS_MODULE=config.settings.test python -m pytest -q   # same DB env vars; 153 tests
+cd backend && ruff check .
+cd frontend && npm run build
+```
+
+**Docker alternative (not verified on the author's machine, since Docker was unavailable)**
+Copy `.env.example` to `.env`, replace the placeholder secrets (`openssl rand -hex 32`), then `make up` and `make migrate`. Create the first admin with `docker compose -f compose.yml -f compose.local.yml run --rm api python manage.py bootstrap_org --org-name "Demo" --org-code DEMO --admin-name "Admin" --admin-email you@example.com` (an invite link is printed). Stop with `docker compose down` (never `-v` unless you want to delete data).
+
+For server deployment see `docs/DEPLOY_LIGHTSAIL.md`.
 
 ## Tests
 `make test` (needs a reachable PostgreSQL via the POSTGRES_*/DB_HOST env vars; exclusion constraints and audit triggers need real Postgres 16+).
