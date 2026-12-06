@@ -50,6 +50,11 @@ services:
     command: celery -A config beat --loglevel=INFO --schedule /tmp/celerybeat-schedule   # last-run times only; tasks are idempotent and also take a Postgres advisory lock
     read_only: true
     tmpfs: [/tmp]
+    healthcheck:   # beat serves no HTTP; healthy = the beat process is running
+      test: ['CMD', 'python', '-c', "import os,glob,sys;me='/proc/%d/cmdline'%os.getpid();sys.exit(0 if any(b'celery' in (c:=open(p,'rb').read()) and b'beat' in c for p in glob.glob('/proc/[0-9]*/cmdline') if p!=me) else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
     deploy: {resources: {limits: {memory: 256m}}}
     depends_on: [redis]
   proxy:
