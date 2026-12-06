@@ -1,4 +1,13 @@
-{$APP_DOMAIN} {
+{
+	# Real client IP: honoured only when the request comes from a private address (an outer proxy on the same host / docker
+	# network). Cloudflare's CF-Connecting-IP is read first, then X-Forwarded-For. Direct internet clients cannot spoof it.
+	servers {
+		trusted_proxies static private_ranges
+		client_ip_headers CF-Connecting-IP X-Forwarded-For
+	}
+}
+
+{$SITE_ADDRESS} {
 	encode zstd gzip
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
@@ -15,7 +24,7 @@
 	# Django admin: restrict to trusted IPs (set ADMIN_ALLOW_CIDR), never public.
 	@admin path /admin/*
 	handle @admin {
-		@denied not remote_ip {$ADMIN_ALLOW_CIDR:127.0.0.1/32}
+		@denied not client_ip {$ADMIN_ALLOW_CIDR:127.0.0.1/32}
 		respond @denied 403
 		reverse_proxy api:8000
 	}
@@ -25,7 +34,7 @@
 		reverse_proxy api:8000 {
 			header_up X-Forwarded-Proto https
 			header_up -X-Forwarded-For
-			header_up X-Forwarded-For {remote_host}
+			header_up X-Forwarded-For {client_ip}
 			flush_interval -1
 		}
 	}

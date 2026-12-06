@@ -34,7 +34,14 @@ fi
 "${DC[@]}" run --rm api python manage.py migrate --noinput
 "${DC[@]}" up -d
 echo "$RELEASE_TAG" > .release_tag
-echo "waiting for the app to answer..."; for i in $(seq 1 40); do curl -fsS -o /dev/null "$APP_URL/health/ready" && break; sleep 3; done
-./infra/smoke.sh "$APP_URL"
-echo "deployed $RELEASE_TAG"
+if [[ -n "${PROXY_HTTP:-}" ]]; then   # shared host: public hostname may not be routed yet; check locally through the loopback port
+  LOCAL="http://127.0.0.1:$(echo "$PROXY_HTTP" | cut -d: -f2)"
+  echo "shared-proxy mode: checking $LOCAL"; for i in $(seq 1 40); do curl -fsS -o /dev/null -H "Host: $APP_DOMAIN" "$LOCAL/health/ready" && break; sleep 3; done
+  curl -fsS -o /dev/null -H "Host: $APP_DOMAIN" "$LOCAL/health/ready" || { echo "app not ready on $LOCAL"; exit 1; }
+  echo "deployed $RELEASE_TAG. Now route $APP_DOMAIN to $LOCAL in your existing proxy / Cloudflare, then run: ./infra/smoke.sh $APP_URL"
+else
+  echo "waiting for the app to answer..."; for i in $(seq 1 40); do curl -fsS -o /dev/null "$APP_URL/health/ready" && break; sleep 3; done
+  ./infra/smoke.sh "$APP_URL"
+  echo "deployed $RELEASE_TAG"
+fi
 if [[ "$HAS_DATA" != "t" ]]; then echo "NEXT: ./infra/bootstrap_admin.sh \"<Org name>\" <CODE> \"<Admin name>\" <admin@email>"; fi
