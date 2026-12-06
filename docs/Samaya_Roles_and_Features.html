@@ -1,0 +1,51 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Samaya - roles and features</title>
+<style>
+@page{size:A4;margin:0}
+*{box-sizing:border-box}body{margin:0;width:210mm;height:297mm;padding:11mm 12mm;font:9.2pt/1.38 -apple-system,"Segoe UI",Helvetica,Arial,sans-serif;color:#1b1f3a}
+.head{display:flex;align-items:center;gap:12px;border-bottom:3px solid #4f46e5;padding-bottom:8px}
+.logo{width:42px;height:42px;border-radius:11px;background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;font:700 26px/42px Georgia,serif;text-align:center}
+h1{font-size:18pt;margin:0}h1 small{display:block;font-size:9.5pt;font-weight:400;color:#555a7a}
+h2{font-size:10.5pt;margin:11px 0 5px;color:#4f46e5;text-transform:uppercase;letter-spacing:.06em}
+table{width:100%;border-collapse:collapse}th,td{border:1px solid #d9dcf0;padding:4px 6px;vertical-align:top;text-align:left}
+th{background:#eef0ff;font-size:8.6pt}td:first-child{white-space:nowrap;font-weight:600}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:4px 18px}ul{margin:2px 0;padding-left:15px}li{margin:1px 0}
+.y{color:#0f7a43;font-weight:700}.n{color:#9aa0bd}.p{color:#b26a00;font-weight:700}
+.foot{position:absolute;bottom:9mm;left:12mm;right:12mm;font-size:7.8pt;color:#555a7a;border-top:1px solid #d9dcf0;padding-top:5px}
+code{font-size:8.4pt;background:#f3f4fb;padding:0 3px;border-radius:3px}
+</style></head><body>
+<div class="head"><div class="logo">S</div><h1>Samaya<small>Timesheets, approvals and team compliance - roles and features</small></h1></div>
+
+<h2>Sample logins (review environment) - https://samaya.xperimentor.science</h2>
+<table><tr><th>Role</th><th>User ID</th><th>Password</th><th>Use it to</th></tr>
+<tr><td>Administrator</td><td><code>review.admin@review.example</code></td><td rowspan="4">Sent separately</td><td>Manage people, projects, roles, policy; view audit</td></tr>
+<tr><td>Manager</td><td><code>review.manager@review.example</code></td><td>Approve team timesheets, track compliance</td></tr>
+<tr><td>Project manager</td><td><code>review.pm@review.example</code></td><td>Own a project; book own time</td></tr>
+<tr><td>Team member</td><td><code>review.member@review.example</code></td><td>Book, submit and review own time</td></tr></table>
+
+<h2>Who can do what</h2>
+<table><tr><th>Feature</th><th>Team member</th><th>Project mgr</th><th>Manager</th><th>Finance</th><th>Admin</th></tr>
+<tr><td>Weekly timesheet: autosave, activity rows, ad hoc tasks, submit / recall</td><td class="y">Yes</td><td class="y">Yes</td><td class="y">Yes</td><td class="y">Yes</td><td class="y">Yes</td></tr>
+<tr><td>History, notifications, profile, change password</td><td class="y">Yes</td><td class="y">Yes</td><td class="y">Yes</td><td class="y">Yes</td><td class="y">Yes</td></tr>
+<tr><td>Ask Samaya (chat assistant: book / change time with confirm, undo)</td><td class="y">Yes</td><td class="y">Yes</td><td class="y">Yes</td><td class="y">Yes</td><td class="y">Yes</td></tr>
+<tr><td>Ask Samaya team questions (compliance, team hours, allocation)</td><td class="n">-</td><td class="n">-</td><td class="y">Own team</td><td class="n">-</td><td class="y">All</td></tr>
+<tr><td>Approve / return timesheets, bulk approve, delegations</td><td class="n">-</td><td class="n">-</td><td class="y">Own reports</td><td class="n">-</td><td class="y">Yes</td></tr>
+<tr><td>Team compliance and deadlines</td><td class="n">-</td><td class="n">-</td><td class="y">Own team</td><td class="n">-</td><td class="y">All</td></tr>
+<tr><td>Reports: effort, utilisation, compliance, planned vs actual; CSV export</td><td class="n">-</td><td class="p">Own project*</td><td class="y">Own team</td><td class="y">Org-wide, approved only</td><td class="y">All</td></tr>
+<tr><td>People, projects and tasks, allocations, holidays and leave</td><td class="n">-</td><td class="n">-</td><td class="n">-</td><td class="n">-</td><td class="y">Yes</td></tr>
+<tr><td>Organisation policy, roles and access, audit log (tamper-evident)</td><td class="n">-</td><td class="n">-</td><td class="n">-</td><td class="n">-</td><td class="y">Yes</td></tr></table>
+<p style="font-size:8pt;margin:3px 0 0">* The project manager role grants rights through project ownership; the dedicated project-effort review screen is not built yet.</p>
+
+<div class="cols"><div><h2>How the system protects data</h2><ul>
+<li>Every request is checked on the server; people only see their own scope. Anything outside it looks like it does not exist.</li>
+<li>Sign-in lockout after 5 failures, 12+ character passwords, invite and reset links that work once, auto sign-out after 30 min idle.</li>
+<li>Approved timesheets are locked; every change is recorded in an append-only, hash-chained audit log.</li>
+<li>Nobody can approve their own timesheet.</li>
+<li>HTTPS only, strict browser security headers, encrypted backups off the server.</li></ul></div>
+<div><h2>Using it</h2><ul>
+<li><b>Phone:</b> works on any screen size. Install it: Android Chrome menu - Install app; iPhone Safari - Share - Add to Home Screen.</li>
+<li><b>Automatic:</b> deadline and reminder engine, leave and holiday aware; late flags; email outbox with retries.</li>
+<li><b>Accessibility:</b> automated WCAG A/AA checks pass; status uses text plus symbol, never colour alone.</li>
+<li><b>Not yet built:</b> sign-in with a second factor (MFA), bulk CSV import, XLSX export, cost rates and budgets, app-store listing.</li></ul></div></div>
+
+<div class="foot">Review environment - sample data only; accounts are switched off after the review. Passwords are never shared in this document. Requirements v1.1; coverage detail in docs/COVERAGE.md.</div>
+</body></html>
