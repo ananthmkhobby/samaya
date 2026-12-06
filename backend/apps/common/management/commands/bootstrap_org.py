@@ -44,6 +44,6 @@ class Command(BaseCommand):
         EmploymentHistory.objects.create(employee=emp, org_unit=unit, designation="Administrator", effective=Range(emp.joining_date, None, "[)"))
         RoleGrant.objects.create(user=user, role="admin", effective_from=emp.joining_date)
         n = ensure_default_activities(org)
-        link = send_invite(user, emp.name)
+        link = send_invite(user, emp.name, raise_on_error=False)
         self.stdout.write(f"Created organisation {org.code}, root department, {n} default activities and administrator {user.email}.")
-        self.stdout.write(f"Invitation link (also emailed; single use, 3 days):\n  {link}")
+        self.stdout.write(f"Invitation link (single use, 3 days; emailed only if SMTP is configured - otherwise give it to the admin yourself):\n  {link}")

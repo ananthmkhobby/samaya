@@ -25,11 +25,21 @@ def _link(user, path):
     return f"{settings.APP_BASE_URL.rstrip('/')}/{path}?uid={uid}&token={default_token_generator.make_token(user)}"
 
 
-def send_invite(user, employee_name, actor_id=None):
+def send_invite(user, employee_name, actor_id=None, raise_on_error=True):
+    """Email the set-password link and return it. With raise_on_error=False (first-admin bootstrap) a mail failure is
+    logged and the link is still returned so the operator can hand it over."""
     link = _link(user, "set-password")
-    send_mail("Welcome to Samaya - set your password",
-              f"Hello {employee_name},\n\nAn account has been created for you on Samaya.\nSet your password here "
-              f"(link valid for 3 days, single use):\n{link}\n", settings.DEFAULT_FROM_EMAIL, [user.email])
+    try:
+        send_mail("Welcome to Samaya - set your password",
+                  f"Hello {employee_name},\n\nAn account has been created for you on Samaya.\nSet your password here "
+                  f"(link valid for 3 days, single use):\n{link}\n", settings.DEFAULT_FROM_EMAIL, [user.email])
+    except Exception:
+        if raise_on_error:
+            raise
+        import logging
+        logging.getLogger(__name__).exception("invitation email could not be sent to %s", user.email)
+        audit.record(actor_id, "auth.invite_email_failed", "User", user.id, None, {"email": user.email})
+        return link
     audit.record(actor_id, "auth.invite_sent", "User", user.id, None, {"email": user.email})
     return link
 
