@@ -7,7 +7,7 @@ Audit date 5 Dec 2026. Legend: ✅ built and tested · 🟡 partial · ❌ not b
 |---|---|---|
 | Employee | Default; own timesheet, history, notifications, Ask Samaya, profile | ✅ |
 | Manager | `manager` grant + reporting line; approvals, team compliance, delegations, team chat tools | ✅ |
-| Project manager | Label; real rights come from **project ownership** (project-scoped views/effort) | 🟡 (project-effort review screen for PMs not built) |
+| Project manager | Label; real rights come from **project ownership**; **Project effort** screen (by person, task, week, budget burn; drafts never shown; other projects look non-existent) | ✅ (optional project-level approval of lines: ❌) |
 | Finance | `finance` grant; approved-only org-wide reports/exports, read-only | ✅ |
 | Administrator | `admin` grant; people, projects, allocations, holidays/leave, organisation/policy, roles, audit | ✅ |
 | Delegate / acting approver | Delegations (UI + API), absent-manager escalation | ✅ |
@@ -28,7 +28,8 @@ Authorisation is a server-built Scope; out-of-scope IDs return 404 (no existence
 | Cost rates, budget variance dashboards | ❌ | |
 | Holidays, leave, leave-sheet generation | ✅ | UI: Holidays & leave |
 | Timesheet grid: autosave, optimistic revision, expected/booked/shortage/overtime, shortage reason | ✅ | |
-| Timesheet: copy previous week, exempt-week UI, per-entry remarks UI | 🟡 | API/rules partly present; UI missing |
+| Timesheet: copy previous week | ✅ | Fills empty cells only; skips time-off rows |
+| Timesheet: exempt-week UI, per-entry remarks UI | 🟡 | API/rules partly present; UI missing |
 | Workflow: submit, recall, approve, return, reopen, lock, no self-approval | ✅ | Sheet-level reopen UI and project-level approval: ❌ |
 | Deadlines, late flag, reminders, escalation, quiet hours | ✅ | Scheduler not run live |
 | Notifications inbox + email outbox (retry/dead-letter) | ✅ | SMTP not tested live |
@@ -43,7 +44,7 @@ Authorisation is a server-built Scope; out-of-scope IDs return 404 (no existence
 
 ## 3. Screens
 Employee: Dashboard, My timesheet, History, Ask Samaya, Notifications, Profile. Manager: Approvals, Team compliance, Delegations.
-Insight: Reports & exports. Administration (admin): People, Projects & tasks, Allocations, Holidays & leave, Organisation & policy,
+Insight: Reports & exports, Project effort (project owners, finance, admin). Administration (admin): People, Projects & tasks, Allocations, Holidays & leave, Organisation & policy,
 Roles & access, Audit log. Auth: Login, Forgot, Set password. All routes are role-gated in the SPA and, independently, on the API.
 
 ## 4. Main gaps to decide on (ranked)

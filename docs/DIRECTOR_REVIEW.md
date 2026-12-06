@@ -5,8 +5,8 @@
 
 | Sign in as | What to look at |
 |---|---|
-| **Team member** | Dashboard, My timesheet (enter hours such as 7.5; it saves by itself; add an activity row; submit the week), History, Ask Samaya (type "log 8 hours on Design for Tuesday" and confirm), Notifications |
-| **Project manager** | Same personal screens, plus the project the person owns ("Website Revamp (sample)") |
+| **Team member** | Dashboard, My timesheet (enter hours such as 7.5; it saves by itself; "Copy last week" fills in a familiar week; add an activity row; submit the week), History, Ask Samaya (type "log 8 hours on Design for Tuesday" and confirm), Notifications |
+| **Project manager** | Same personal screens, plus **Project effort** (hours booked to the project they own, "Website Revamp (sample)": by person, task and week) |
 | **Manager** | Approvals (a submitted sample week is waiting; approve or return it), Team compliance, Delegations, Reports |
 | **Admin** | People, Projects & tasks, Allocations, Holidays & leave, Organisation & policy, Roles & access, Audit log |
 

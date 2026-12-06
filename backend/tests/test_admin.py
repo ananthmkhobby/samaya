@@ -150,3 +150,21 @@ def test_seed_review_creates_roles_and_can_be_deactivated(world):
     assert User.objects.filter(email__endswith="@review.example").count() == 4
     call_command("seed_review", "--deactivate", stdout=StringIO())
     assert not User.objects.filter(email__endswith="@review.example", is_active=True).exists()
+
+
+def test_seed_review_accepts_a_chosen_password_but_enforces_the_policy(world):
+    from io import StringIO
+
+    from django.core.exceptions import ValidationError
+    from django.core.management import call_command
+
+    from apps.identity.models import User
+    from apps.organisation.models import Organisation
+    Organisation.objects.exclude(pk=world["org"].pk).delete()
+    try:
+        call_command("seed_review", "--password", "short", stdout=StringIO())
+        raise AssertionError("weak password must be refused")
+    except ValidationError:
+        pass
+    call_command("seed_review", "--password", "Review-Panel-Visit-2026", stdout=StringIO())
+    assert User.objects.get(email="review.member@review.example").check_password("Review-Panel-Visit-2026")

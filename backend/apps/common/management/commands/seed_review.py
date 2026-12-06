@@ -36,10 +36,12 @@ class Command(BaseCommand):
     def add_arguments(self, p):
         p.add_argument("--domain", default="review.example", help="email domain for the sample logins (not a real mailbox)")
         p.add_argument("--reset", action="store_true", help="issue new passwords for existing review accounts")
+        p.add_argument("--password", help="use this one memorable password for every review account instead of random ones "
+                                          "(must still pass the password policy: 12+ characters, not common). Review period only.")
         p.add_argument("--deactivate", action="store_true", help="disable all review accounts (end of review)")
 
     @transaction.atomic
-    def handle(self, *a, domain, reset, deactivate, **kw):
+    def handle(self, *a, domain, reset, deactivate, password=None, **kw):
         emails = [f"review.{loc}@{domain}" for loc, *_ in ACCOUNTS]
         if deactivate:
             n = User.objects.filter(email__in=emails).update(is_active=False)
@@ -60,7 +62,7 @@ class Command(BaseCommand):
             user = User.objects.filter(email__iexact=email).first()
             pw = None
             if user is None:
-                pw = new_password()
+                pw = password or new_password()
                 validate_password(pw)
                 user = User.objects.create_user(email=email, password=pw)
                 emp = Employee.objects.create(organisation=org, user=user, number=number, email=email, name=name,
@@ -72,7 +74,7 @@ class Command(BaseCommand):
             else:
                 emp = user.employee
                 if reset or not user.is_active:
-                    pw = new_password()
+                    pw = password or new_password()
                     validate_password(pw)
                     user.set_password(pw)
                     user.is_active = True

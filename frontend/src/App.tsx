@@ -17,6 +17,7 @@ import {AskPage} from './features/Ask';
 import {NotificationsPage} from './features/Notifications';
 import {AuditPage} from './features/Audit';
 import {ReportsPage} from './features/Reports';
+import {ProjectEffortPage} from './features/ProjectEffort';
 import {EmployeesPage} from './features/admin/Employees';
 import {ProjectsPage} from './features/admin/Projects';
 import {AllocationsPage} from './features/admin/Allocations';
@@ -54,7 +55,7 @@ function Shell() {
         <L to="/notifications" icon="bell" badge={n}>Notifications</L>
         {mgr && <><h3>Manage</h3><L to="/manager/approvals" icon="check">Approvals</L><L to="/manager/team" icon="users">Team compliance</L>
           <L to="/manager/delegations" icon="swap">Delegations</L></>}
-        {(mgr || fin || pm) && <><h3>Insight</h3><L to="/reports" icon="chart">Reports &amp; exports</L></>}
+        {(mgr || fin || pm) && <><h3>Insight</h3><L to="/reports" icon="chart">Reports &amp; exports</L>{(pm || fin || admin) && <L to="/project/effort" icon="chart">Project effort</L>}</>}
         {(mgr || pm) && <><h3>Administration</h3>
           <L to="/manage/employees" icon="user">People</L><L to="/manage/projects" icon="folder">Projects &amp; tasks</L>
           {mgr && <><L to="/manage/allocations" icon="layers">Allocations</L><L to="/manage/calendar" icon="calendar">Holidays &amp; leave</L></>}</>}
@@ -102,6 +103,7 @@ export function App() {
         <Route path="/manager/approvals" element={<Need ok={mgr}><ApprovalsPage /></Need>} />
         <Route path="/manager/team" element={<Need ok={mgr}><TeamPage /></Need>} />
         <Route path="/manager/delegations" element={<Need ok={mgr}><DelegationsPage /></Need>} />
+        <Route path="/project/effort" element={<ProjectEffortPage />} />
         <Route path="/reports" element={<Need ok={mgr || fin || pm}><ReportsPage /></Need>} />
         <Route path="/manage/employees" element={<Need ok={mgr || pm}><EmployeesPage /></Need>} />
         <Route path="/manage/projects" element={<Need ok={mgr || pm}><ProjectsPage /></Need>} />

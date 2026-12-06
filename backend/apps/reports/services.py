@@ -201,3 +201,61 @@ def can_run(scope: Scope, report: str) -> bool:
     if scope.is_finance:
         return report in ("effort", "utilisation", "allocations")     # approved data only; no compliance (employee-level conduct)
     return report == "effort"                                          # employees: their own effort only (scope = self)
+
+
+# ------------------------------------------------------------------ project effort (project owner view) -------------
+PROJECT_BASES = {"approved": BASIS["approved"], "submitted": BASIS["submitted"] + BASIS["approved"]}
+
+
+def projects_in_scope(scope: Scope):
+    """Projects whose effort the caller may review: ones they OWN; admin and finance: every project in the organisation."""
+    from apps.projects.models import Project
+    qs = Project.objects.filter(organisation_id=scope.organisation_id)
+    if not (scope.is_admin or scope.is_finance):
+        qs = qs.filter(owner_id=scope.employee_id)
+    return qs
+
+
+def my_projects(scope: Scope) -> list:
+    return [{"id": str(p.id), "code": p.code, "name": p.name, "status": p.status, "budget_minutes": p.budget_minutes}
+            for p in projects_in_scope(scope).order_by("code")[:500]]
+
+
+def project_effort(scope: Scope, params: dict) -> dict:
+    """Hours booked against ONE project: totals, by person, by task, by week, and budget burn. The owner sees only the hours on
+    their own project (names of people who booked to it), never the rest of those people's timesheets. Drafts are never shown."""
+    start, end = parse_range(params)
+    basis = params.get("basis") or "approved"
+    if basis not in PROJECT_BASES:
+        raise DomainError("basis must be approved or submitted.", {"basis": ["invalid"]})
+    project = projects_in_scope(scope).filter(id=params.get("project_id") or None).first() if _is_uuid(params.get("project_id")) else None
+    if project is None:
+        raise NotFound("Not found.")                          # not yours and non-existent look the same
+    statuses = PROJECT_BASES[basis]
+    base = TimeEntry.objects.filter(task__project=project, timesheet__status__in=statuses)
+    inrange = base.filter(work_date__range=(start, end))
+    by_person = list(inrange.values("timesheet__employee__number", "timesheet__employee__name").annotate(minutes=Sum("minutes"))
+                     .order_by("-minutes", "timesheet__employee__name")[:500])
+    by_task = list(inrange.values("task_id", "task__name", "task__estimate_minutes", "task__adhoc").annotate(minutes=Sum("minutes"))
+                   .order_by("-minutes")[:500])
+    by_week = list(inrange.values("timesheet__week_start").annotate(minutes=Sum("minutes")).order_by("timesheet__week_start")[:60])
+    total = inrange.aggregate(m=Sum("minutes"), people=Count("timesheet__employee_id", distinct=True))
+    to_date = base.aggregate(m=Sum("minutes"))["m"] or 0
+    pending = TimeEntry.objects.filter(task__project=project, timesheet__status__in=BASIS["submitted"], work_date__range=(start, end)
+                                       ).aggregate(m=Sum("minutes"))["m"] or 0
+    budget = project.budget_minutes
+    return {"report": "project_effort", "project": {"id": str(project.id), "code": project.code, "name": project.name,
+                                                    "status": project.status, "budget_minutes": budget},
+            "from": start.isoformat(), "to": end.isoformat(), "basis": basis,
+            "total_minutes": total["m"] or 0, "people": total["people"] or 0, "booked_to_date_minutes": to_date,
+            "budget_used": None if not budget else round(to_date / budget, 4), "awaiting_approval_minutes": pending,
+            "by_person": by_person, "by_task": by_task, "by_week": by_week, "no_data": not by_person}
+
+
+def _is_uuid(v):
+    import uuid
+    try:
+        uuid.UUID(str(v))
+        return True
+    except (ValueError, TypeError):
+        return False

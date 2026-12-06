@@ -97,6 +97,8 @@ api = [
     path("reports/utilisation/", rpv.Utilisation.as_view()),
     path("reports/compliance/", rpv.Compliance.as_view()),
     path("reports/allocations/", rpv.AllocationsReport.as_view()),
+    path("reports/my-projects/", rpv.MyProjects.as_view()),
+    path("reports/project-effort/", rpv.ProjectEffort.as_view()),
     path("exports/", rpv.Exports.as_view()),
     path("exports/<str:pk>/download/", rpv.ExportDownload.as_view()),
     path("audit/", rpv.AuditList.as_view()),

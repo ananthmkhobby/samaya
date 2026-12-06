@@ -109,6 +109,33 @@ export function TimesheetPage() {
 
   const reload = () => { setDirty(false); setConflict(false); qc.invalidateQueries({queryKey: ['sheet', week]}); };
 
+  // Copy last week: fills only EMPTY cells, skips time-off rows (leave comes from leave records), then autosave takes over.
+  const copyPrev = useMutation({
+    mutationFn: async () => {
+      const prev = addDays(week, -7);
+      const list = await get<{id: string; week_start: string}[]>('/timesheets/');
+      const hit = list.find((r) => r.week_start === prev);
+      if (!hit) throw new Error('There is no timesheet for last week to copy.');
+      return get<Sheet>(`/timesheets/${hit.id}/`);
+    },
+    onSuccess: (p) => {
+      const timeOff = new Set((acts.data ?? []).filter((a) => a.time_off).map((a) => a.id));
+      const next: Cells = {...cells}; const add: Row[] = []; let n = 0;
+      for (const e of p.entries) {
+        if (e.activity && timeOff.has(e.activity.id)) continue;
+        const key = rowKeyOf(e); const k = ck(key, addDays(e.work_date, 7));
+        if (!days.some((d) => d.date === addDays(e.work_date, 7)) || (next[k] ?? '').trim() !== '') continue;
+        next[k] = fmtHM(e.minutes); n++;
+        add.push(e.task ? {key, kind: 'task', id: e.task.id, label: `${e.task.project_code} · ${e.task.name}`}
+                        : {key, kind: 'activity', id: e.activity!.id, label: `Activity · ${acts.data?.find((a) => a.id === e.activity!.id)?.name ?? e.activity!.code}`});
+      }
+      if (!n) { setMsg({kind: 'warn', text: 'Nothing to copy: last week has no hours, or this week already has them.'}); return; }
+      setExtra((x) => [...x, ...add.filter((r) => !x.some((y) => y.key === r.key))]);
+      setCells(next); setDirty(true); setMsg({kind: 'ok', text: `Copied ${n} entries from last week. Review them; they save automatically.`});
+    },
+    onError: (e) => setMsg({kind: 'warn', text: (e as Error).message}),
+  });
+
   const transition = useMutation({
     mutationFn: (action: 'submit' | 'recall') => post<Sheet>(`/timesheets/${sheet!.id}/${action}/`, {expected_revision: revRef.current, reason}),
     onSuccess: (s, action) => { qc.setQueryData(['sheet', week], s); setNeedReason(false); setReason('');
@@ -169,6 +196,7 @@ export function TimesheetPage() {
       <Card pad={false} title="Hours" actions={editable && <span className="head-actions">
         <select aria-label="Add an activity row" style={{width: 190}} value="" onChange={(e) => { const a = acts.data?.find((x) => x.id === e.target.value); if (a) setExtra((x) => x.some((r) => r.key === 'a:' + a.id) ? x : [...x, {key: 'a:' + a.id, kind: 'activity', id: a.id, label: `Activity · ${a.name}`}]); }}>
           <option value="">+ Add activity…</option>{acts.data?.map((a) => <option key={a.id} value={a.id}>{a.name}{a.time_off ? ' (time off)' : ''}</option>)}</select>
+        <Btn icon="plus" className="sm" disabled={copyPrev.isPending} onClick={() => copyPrev.mutate()}>Copy last week</Btn>
         <Btn icon="plus" className="sm" onClick={() => setAdhocOpen(true)}>Ad hoc task</Btn></span>}>
         <div className="gridwrap">
           <table className="grid">

@@ -41,6 +41,20 @@ class AllocationsReport(ReportView):
     report = "allocations"
 
 
+class MyProjects(APIView):
+    permission_classes = [HasEmployeeScope]
+
+    def get(self, request):
+        return Response({"results": services.my_projects(scope_for(request))})
+
+
+class ProjectEffort(APIView):
+    permission_classes = [HasEmployeeScope]
+
+    def get(self, request):
+        return Response(services.project_effort(scope_for(request), request.query_params.dict()))
+
+
 class ExportIn(serializers.Serializer):
     report = serializers.ChoiceField(choices=list(services.REPORTS))
     params = serializers.DictField(child=serializers.CharField(max_length=200, allow_blank=True), required=False, default=dict)
