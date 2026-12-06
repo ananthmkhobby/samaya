@@ -1,0 +1,22 @@
+{
+  "id": "/",
+  "name": "Samaya",
+  "short_name": "Samaya",
+  "description": "Timesheets, approvals and team compliance.",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0b0f1f",
+  "theme_color": "#4f46e5",
+  "categories": ["business", "productivity"],
+  "icons": [
+    {"src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ],
+  "shortcuts": [
+    {"name": "My timesheet", "url": "/me/timesheet", "icons": [{"src": "/icon-192.png", "sizes": "192x192"}]},
+    {"name": "Approvals", "url": "/manager/approvals", "icons": [{"src": "/icon-192.png", "sizes": "192x192"}]}
+  ]
+}

@@ -126,3 +126,27 @@ def test_bootstrap_org_creates_admin_and_activities(db, settings):
         call_command("bootstrap_org", org_name="Zed", org_code="ZED", admin_email="x@zed.com", admin_name="X")
     me = login_as(__import__("apps.organisation.models", fromlist=["Employee"]).Employee.objects.get(user=u))
     assert me.get("/api/v1/auth/me/").data["roles"] == ["admin"]
+
+
+def test_seed_review_creates_roles_and_can_be_deactivated(world):
+    from io import StringIO
+
+    from django.core.management import call_command
+
+    from apps.identity.models import User
+    from apps.organisation.models import Organisation
+    Organisation.objects.exclude(pk=world["org"].pk).delete()
+    out = StringIO()
+    call_command("seed_review", stdout=out)
+    text = out.getvalue()
+    for loc in ("admin", "manager", "pm", "member"):
+        assert f"review.{loc}@review.example" in text
+    u = User.objects.get(email="review.pm@review.example")
+    pw = [ln for ln in text.splitlines() if "review.pm@" in ln][0].split()[-1]
+    assert len(pw) >= 16 and u.check_password(pw)
+    c = login_as(world["admin"])  # org still consistent; PM owns the sample project
+    assert c.get("/api/v1/employees/").status_code == 200
+    call_command("seed_review", stdout=StringIO())  # idempotent: no second org/users
+    assert User.objects.filter(email__endswith="@review.example").count() == 4
+    call_command("seed_review", "--deactivate", stdout=StringIO())
+    assert not User.objects.filter(email__endswith="@review.example", is_active=True).exists()

@@ -120,3 +120,11 @@ dialog.drawer[open]{display:flex}dialog.drawer::backdrop{background:rgba(8,12,32
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
 #main:focus{outline:none}
+
+/* Touch devices and installed (standalone) app */
+html{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}body{overscroll-behavior-y:none}
+.topbar{padding-top:env(safe-area-inset-top)}.content{padding-bottom:calc(70px + env(safe-area-inset-bottom))}
+@media(max-width:980px){.side{height:100dvh;padding-bottom:env(safe-area-inset-bottom)}}
+@media(pointer:coarse){.btn{min-height:44px}.btn.sm{min-height:40px}.btn.menu-btn,.topbar a[href="/notifications"],.btn.icon-only{min-width:44px;min-height:44px}
+ input,select,textarea{min-height:44px}input[type=checkbox]{min-height:0;width:20px;height:20px}.mobile-days button{min-height:44px}.grid td input{min-height:40px}}
+@media(display-mode:standalone){.topbar{position:sticky;top:0}}
