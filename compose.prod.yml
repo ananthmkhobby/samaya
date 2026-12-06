@@ -10,12 +10,13 @@ x-app-image: &app-image
   pull_policy: never
 services:
   db:
-    <<: *hardened
-    cap_drop: !reset []                 # postgres needs its default capabilities to chown/setuid on first start
+    restart: unless-stopped             # NOT cap_drop ALL: the postgres entrypoint starts as root and needs CHOWN/SETUID/FOWNER to
+    security_opt: [no-new-privileges:true]   # fix the data directory and switch to the postgres user
     deploy: {resources: {limits: {memory: 1g}}}
   redis:
     <<: *hardened
     image: redis:7.4-alpine
+    user: '999:1000'                    # run as the redis user directly so the entrypoint never needs root capabilities
     command: ['redis-server', '--save', '', '--appendonly', 'no', '--maxmemory', '128mb', '--maxmemory-policy', 'allkeys-lru']
     read_only: true
   api:
